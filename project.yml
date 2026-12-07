@@ -1,0 +1,33 @@
+name: SpatialARApp
+options:
+  bundleIdPrefix: com.custom
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    GENERATE_INFOPLIST_FILE: NO
+targets:
+  SpatialARApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - App.swift
+      - path: Resources
+        optional: true
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: SpatialARApp
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: APPL
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        NSCameraUsageDescription: "Used for ARKit full-body tracking, passthrough, and hand gestures"
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities:
+          - arkit
