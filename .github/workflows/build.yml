@@ -1,0 +1,60 @@
+name: Build SpatialARApp IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen & Blender
+        run: |
+          brew install xcodegen
+          brew install --cask blender
+
+      - name: Convert FBX to USDZ
+        run: |
+          mkdir -p Resources
+          if [ -f "Model.fbx" ]; then
+            /Applications/Blender.app/Contents/MacOS/Blender --background --python-expr "import bpy; bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.fbx(filepath='Model.fbx'); bpy.ops.wm.usd_export(filepath='Resources/Model.usdz')"
+          fi
+
+      - name: Create App Icon
+        run: |
+          python3 -c "import zlib, struct; w, h = 1024, 1024; raw = b''.join(b'\x00' + (b'\x00\xdc\xff' * w) for _ in range(h)); chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff); png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''); open('Resources/AppIcon60x60@3x.png', 'wb').write(png)"
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Unsigned App
+        run: |
+          set -o pipefail
+          xcodebuild -project SpatialARApp.xcodeproj \
+            -scheme SpatialARApp \
+            -configuration Debug \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" 2>&1 | tee build.log || { tail -n 35 build.log; exit 1; }
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Debug-iphoneos/SpatialARApp.app Payload/
+          cp Resources/AppIcon60x60@3x.png Payload/SpatialARApp.app/AppIcon60x60@3x.png
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIconFiles array" Payload/SpatialARApp.app/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIconFiles:0 string AppIcon60x60@3x.png" Payload/SpatialARApp.app/Info.plist || true
+          zip -r SpatialARApp.ipa Payload
+          ls -lh SpatialARApp.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpatialARApp-IPA
+          path: SpatialARApp.ipa
